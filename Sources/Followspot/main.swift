@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = .followspotMenuBarIcon
         statusItem.button?.appearsDisabled = true
         statusItem.menu = buildMenu()
         syncMenu()
@@ -217,7 +218,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Reflect the current settings in the menu (mode checkmarks, context-sensitive sliders).
     private func syncMenu() {
         let mode = settings.mode
-        statusItem.button?.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: "Followspot")
         for (m, item) in modeItems { item.state = m == mode ? .on : .off }
         enabledMenuItem.state = settings.enabled ? .on : .off
 
@@ -368,6 +368,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         prefsWindow?.makeKeyAndOrderFront(nil)
     }
+}
+
+extension NSImage {
+    /// The logo's menu-bar glyph (design/logo/concept-2-menubar.svg): a spot with two fading
+    /// echoes trailing behind it. Drawn in code as a template so it adapts to the menu bar.
+    static let followspotMenuBarIcon: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            for (x, y, r, alpha) in [(5.6, 12.4, 4.2, 0.25), (8.4, 9.8, 4.7, 0.35), (11.6, 6.6, 5.2, 1.0)] {
+                NSColor.black.withAlphaComponent(alpha).setFill()
+                NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: r * 2, height: r * 2)).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Followspot"
+        return image
+    }()
 }
 
 MainActor.assumeIsolated {
