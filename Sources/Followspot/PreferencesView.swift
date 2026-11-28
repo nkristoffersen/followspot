@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct PreferencesView: View {
+    static let initialWidth: CGFloat = 460
+    /// Tall enough for most sections, but never taller than the screen.
+    static var initialHeight: CGFloat { min(720, (NSScreen.main?.visibleFrame.height ?? 800) - 80) }
+
     @ObservedObject var settings = Settings.shared
     var onPreview: () -> Void
     var onChange: () -> Void
@@ -13,12 +17,14 @@ struct PreferencesView: View {
                 }
             }
             Section("General") {
-                Toggle("Hide the mouse cursor while showing", isOn: $settings.hideCursor)
-                Toggle("Double-tap the top button to keep it on / turn it off", isOn: $settings.doubleTapToggle)
+                Toggle("Hide the cursor while using the remote (trackpad brings it back)", isOn: $settings.hideCursor)
+                Toggle("Double-tap the remote to keep it on / turn it off", isOn: $settings.doubleTapToggle)
             }
             Section("Timer") {
-                LabeledSlider(title: "Length", value: $settings.timerMinutes.stepped(1), range: 1...120, format: "%.0f min")
-                LabeledSlider(title: "Warn", value: $settings.timerWarnMinutes.stepped(0.5), range: 0...10, format: "%.1f min")
+                LabeledSlider(
+                    title: "Length", value: $settings.timerMinutes.stepped(1), range: 1...120, format: "%.0f min")
+                LabeledSlider(
+                    title: "Warn", value: $settings.timerWarnMinutes.stepped(0.5), range: 0...10, format: "%.1f min")
                 Toggle("Count up (elapsed) instead of down", isOn: $settings.timerCountUp)
                 Toggle("Show in the menu bar", isOn: $settings.timerShowInMenuBar)
                 Toggle("Show on screen", isOn: $settings.timerShowOnScreen)
@@ -68,7 +74,8 @@ struct PreferencesView: View {
             }
             Section("Pointer (while holding the top button)") {
                 LabeledSlider(title: "Speed", value: $settings.pointerSpeed, range: 0.2...4, format: "%.1f×")
-                LabeledSlider(title: "Acceleration", value: $settings.pointerAcceleration, range: 1...2.2, format: "%.1f")
+                LabeledSlider(
+                    title: "Acceleration", value: $settings.pointerAcceleration, range: 1...2.2, format: "%.1f")
             }
             HStack {
                 Spacer()
@@ -76,7 +83,9 @@ struct PreferencesView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440)
+        // A grouped Form is a scroll view with no intrinsic height, so give it a minimum (and the
+        // window an initial size); otherwise the window collapses to just its title bar.
+        .frame(minWidth: 420, maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
         .onChange(of: settings.objectWillChangeToken) { _, _ in onChange() }
     }
 }
@@ -103,9 +112,9 @@ extension Settings {
     }
 }
 
-private extension Binding where Value == Double {
+extension Binding where Value == Double {
     /// Snaps slider values to multiples of `step`.
-    func stepped(_ step: Double) -> Binding<Double> {
+    fileprivate func stepped(_ step: Double) -> Binding<Double> {
         Binding(get: { wrappedValue }, set: { wrappedValue = ($0 / step).rounded() * step })
     }
 }

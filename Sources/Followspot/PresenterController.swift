@@ -17,7 +17,7 @@ final class PresenterController {
     nonisolated static let tapCID: UInt16 = 0x0050
     /// Stamped into `eventSourceUserData` of every mouse event Followspot posts, so a global
     /// monitor can tell presenter-driven motion from the trackpad or a mouse.
-    nonisolated static let syntheticEventTag: Int64 = 0x466F_6C6C // "Foll"
+    nonisolated static let syntheticEventTag: Int64 = 0x466F_6C6C  // "Foll"
     /// `--divert-all`: divert every control and log it (buttons stop doing their normal job).
     nonisolated static let divertAllForDiagnostics = CommandLine.arguments.contains("--divert-all")
 
@@ -66,15 +66,18 @@ final class PresenterController {
     func start() {
         IOHIDManagerSetDeviceMatchingMultiple(manager, HIDPPDiscovery.matching as CFArray)
         let ctx = Unmanaged.passUnretained(self).toOpaque()
-        IOHIDManagerRegisterDeviceMatchingCallback(manager, { ctx, _, _, device in
-            guard let ctx else { return }
-            let me = Unmanaged<PresenterController>.fromOpaque(ctx).takeUnretainedValue()
-            MainActor.assumeIsolated { me.deviceAppeared(device) }
-        }, ctx)
+        IOHIDManagerRegisterDeviceMatchingCallback(
+            manager,
+            { ctx, _, _, device in
+                guard let ctx else { return }
+                let me = Unmanaged<PresenterController>.fromOpaque(ctx).takeUnretainedValue()
+                MainActor.assumeIsolated { me.deviceAppeared(device) }
+            }, ctx)
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         if result != kIOReturnSuccess {
-            status = .error(String(format: "IOHIDManagerOpen failed (0x%08X). Grant Input Monitoring in System Settings.", result))
+            status = .error(
+                String(format: "IOHIDManagerOpen failed (0x%08X). Grant Input Monitoring in System Settings.", result))
         }
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshBattery() }
@@ -115,7 +118,8 @@ final class PresenterController {
         var name: String?
         if channel.isReceiver {
             let receiver = HIDPPReceiver(channel: channel)
-            for paired in receiver.boltPairedDevices() where paired.name?.localizedCaseInsensitiveContains("spotlight") == true {
+            for paired in receiver.boltPairedDevices()
+            where paired.name?.localizedCaseInsensitiveContains("spotlight") == true {
                 index = paired.slot
                 name = paired.name
                 break
@@ -124,7 +128,10 @@ final class PresenterController {
             index = HIDPPMessage.directDeviceIndex
             name = channel.productName
         }
-        guard let index else { channel.close(); return }
+        guard let index else {
+            channel.close()
+            return
+        }
 
         self.channel = channel
         let device = HIDPPDevice(channel: channel, deviceIndex: index)
@@ -185,11 +192,14 @@ final class PresenterController {
     private nonisolated func handle(_ msg: HIDPPMessage) {
         // HID++ 1.0 device connection notification from the receiver (sub-ID 0x41).
         if msg.featureIndex == 0x41 {
-            let linkDown = (msg.params.first ?? 0) & 0x40 != 0 // params[0] is the flags byte
+            let linkDown = (msg.params.first ?? 0) & 0x40 != 0  // params[0] is the flags byte
             debugLog("connection notification linkDown=\(linkDown): \(msg)")
             if linkDown {
                 diverted = false
-                DispatchQueue.main.async { self.status = .asleep(name: self.presenterNameSnapshot); self.setHighlight(false) }
+                DispatchQueue.main.async {
+                    self.status = .asleep(name: self.presenterNameSnapshot)
+                    self.setHighlight(false)
+                }
             } else {
                 // Diverts are volatile and reset whenever the link drops; re-apply.
                 queue.asyncAfter(deadline: .now() + 0.2) { self.setUpPresenter() }
@@ -197,9 +207,10 @@ final class PresenterController {
             return
         }
         guard let presenter, let fi = presenter.reprogFeatureIndex,
-              let event = ReprogEvent(message: msg, reprogFeatureIndex: fi) else {
+            let event = ReprogEvent(message: msg, reprogFeatureIndex: fi)
+        else {
             debugLog("other notification (diverted=\(diverted)): \(msg)")
-            if !diverted { setUpPresenter() } // any traffic means it's awake
+            if !diverted { setUpPresenter() }  // any traffic means it's awake
             return
         }
         DispatchQueue.main.async {
@@ -211,7 +222,11 @@ final class PresenterController {
                 if tap && !self.tapHeld { self.onTap?() }
                 self.tapHeld = tap
             case .rawXY(let dx, let dy):
-                if self.highlightHeld { self.moveCursor(dx: dx, dy: dy) } else { debugLog("rawXY (not held) dx=\(dx) dy=\(dy)") }
+                if self.highlightHeld {
+                    self.moveCursor(dx: dx, dy: dy)
+                } else {
+                    debugLog("rawXY (not held) dx=\(dx) dy=\(dy)")
+                }
             }
         }
     }
@@ -227,7 +242,8 @@ final class PresenterController {
     }
 
     private func moveCursor(dx: Int16, dy: Int16) {
-        let fx = Double(dx), fy = Double(dy)
+        let fx = Double(dx)
+        let fy = Double(dy)
         let magnitude = (fx * fx + fy * fy).squareRoot()
         guard magnitude > 0 else { return }
         // Simple power-curve acceleration: slow motion stays precise, fast swings cover the screen.
@@ -236,10 +252,13 @@ final class PresenterController {
         var target = CGPoint(x: current.x + fx * gain, y: current.y + fy * gain)
         target = clampToDisplays(target, fallback: current)
 
-        if AXIsProcessTrusted(), let ev = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
-                                                  mouseCursorPosition: target, mouseButton: .left) {
+        if AXIsProcessTrusted(),
+            let ev = CGEvent(
+                mouseEventSource: nil, mouseType: .mouseMoved,
+                mouseCursorPosition: target, mouseButton: .left)
+        {
             ev.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
-            ev.post(tap: .cghidEventTap) // apps see hover/move events
+            ev.post(tap: .cghidEventTap)  // apps see hover/move events
         } else {
             CGWarpMouseCursorPosition(target)
             CGAssociateMouseAndMouseCursorPosition(1)
@@ -263,7 +282,9 @@ final class PresenterController {
             guard on != self.wantsTap else { return }
             self.wantsTap = on
             guard let presenter = self.presenter, self.diverted else { return }
-            do { try presenter.setDiverted(cid: Self.tapCID, divert: on) } catch { debugLog("tap divert failed: \(error)") }
+            do { try presenter.setDiverted(cid: Self.tapCID, divert: on) } catch {
+                debugLog("tap divert failed: \(error)")
+            }
         }
     }
 

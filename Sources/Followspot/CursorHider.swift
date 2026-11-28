@@ -4,9 +4,9 @@ import AppKit
 // unless the window-server connection opts in via this long-standing private property.
 // Used by many utilities (e.g. Hammerspoon); if it ever goes away, hiding silently no-ops.
 @_silgen_name("_CGSDefaultConnection")
-private func _CGSDefaultConnection() -> Int32
+private func cgsDefaultConnection() -> Int32
 @_silgen_name("CGSSetConnectionProperty")
-private func CGSSetConnectionProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
+private func cgsSetConnectionProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
 
 /// Hides the system cursor on all displays while the overlay is shown. Calls are balanced.
 @MainActor
@@ -18,8 +18,8 @@ enum CursorHider {
     static func hide() {
         guard !hidden else { return }
         if !enabledInBackground {
-            let conn = _CGSDefaultConnection()
-            _ = CGSSetConnectionProperty(conn, conn, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+            let conn = cgsDefaultConnection()
+            _ = cgsSetConnectionProperty(conn, conn, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
             enabledInBackground = true
         }
         CGDisplayHideCursor(CGMainDisplayID())

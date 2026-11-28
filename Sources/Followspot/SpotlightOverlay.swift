@@ -27,8 +27,10 @@ final class SpotlightOverlay {
             let travel = abs(event.deltaX) + abs(event.deltaY)
             MainActor.assumeIsolated { self?.manualPointerMoved(travel) }
         }
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildWindows() }
         }
         magnifier.onFrame = { [weak self] in self?.update(force: true) }
@@ -71,16 +73,18 @@ final class SpotlightOverlay {
         magnifier.stop()
         // The cursor deliberately stays hidden: it comes back when the trackpad/mouse moves.
         let current = Array(windows.values)
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = settings.fadeDuration
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            for w in current { w.animator().alphaValue = 0 }
-        }, completionHandler: {
-            MainActor.assumeIsolated {
-                guard !self.isVisible else { return }
-                for w in current { w.orderOut(nil) }
-            }
-        })
+        NSAnimationContext.runAnimationGroup(
+            { ctx in
+                ctx.duration = settings.fadeDuration
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                for w in current { w.animator().alphaValue = 0 }
+            },
+            completionHandler: {
+                MainActor.assumeIsolated {
+                    guard !self.isVisible else { return }
+                    for w in current { w.orderOut(nil) }
+                }
+            })
     }
 
     func toggle() { isVisible ? hide() : show() }
@@ -146,14 +150,15 @@ final class SpotlightOverlay {
         lastMouse = mouse
 
         if mode == .magnifier, let active = windows.values.first(where: { $0.frame.contains(mouse) }) {
-            magnifier.start(display: active.displayID) // no-op if already streaming this display
+            magnifier.start(display: active.displayID)  // no-op if already streaming this display
         }
 
         for w in windows.values {
             let local = NSPoint(x: mouse.x - w.frame.minX, y: mouse.y - w.frame.minY)
             let onThisScreen = w.frame.contains(mouse)
             let frame = (mode == .magnifier && magnifier.displayID == w.displayID) ? magnifier.latestFrame : nil
-            let tail = onThisScreen ? trail.map { NSPoint(x: $0.point.x - w.frame.minX, y: $0.point.y - w.frame.minY) } : []
+            let tail =
+                onThisScreen ? trail.map { NSPoint(x: $0.point.x - w.frame.minX, y: $0.point.y - w.frame.minY) } : []
             w.spotView.update(mode: mode, center: onThisScreen ? local : nil, magnifierFrame: frame, tail: tail)
         }
     }
@@ -265,9 +270,10 @@ private final class SpotView: NSView {
                 lens.contents = magnifierFrame
                 // Source region (unit coords, bottom-left origin) that gets enlarged into the lens.
                 let src = side / settings.zoom
-                lens.contentsRect = CGRect(x: (center.x - src / 2) / bounds.width,
-                                           y: (center.y - src / 2) / bounds.height,
-                                           width: src / bounds.width, height: src / bounds.height)
+                lens.contentsRect = CGRect(
+                    x: (center.x - src / 2) / bounds.width,
+                    y: (center.y - src / 2) / bounds.height,
+                    width: src / bounds.width, height: src / bounds.height)
             }
             lensRing.path = CGPath(ellipseIn: rect, transform: nil)
             lensRing.lineWidth = 2
@@ -285,13 +291,17 @@ private final class SpotView: NSView {
         var pts: [CGPoint] = []
         for p in points where pts.last.map({ hypot(p.x - $0.x, p.y - $0.y) > 0.5 }) ?? true { pts.append(p) }
         guard pts.count >= 2 else { return nil }
-        var left: [CGPoint] = [], right: [CGPoint] = []
+        var left: [CGPoint] = []
+        var right: [CGPoint] = []
         let n = pts.count
         for i in 0..<n {
-            let a = pts[max(0, i - 1)], b = pts[min(n - 1, i + 1)]
-            var dx = b.x - a.x, dy = b.y - a.y
+            let a = pts[max(0, i - 1)]
+            let b = pts[min(n - 1, i + 1)]
+            var dx = b.x - a.x
+            var dy = b.y - a.y
             let len = max(hypot(dx, dy), 0.0001)
-            dx /= len; dy /= len
+            dx /= len
+            dy /= len
             let w = maxWidth * CGFloat(i) / CGFloat(n - 1) / 2
             left.append(CGPoint(x: pts[i].x - dy * w, y: pts[i].y + dx * w))
             right.append(CGPoint(x: pts[i].x + dy * w, y: pts[i].y - dx * w))
@@ -306,14 +316,15 @@ private final class SpotView: NSView {
         let path = CGMutablePath()
         path.addRect(bounds)
         guard let center else {
-            shade.path = path // cursor is on another display: dim this one completely
+            shade.path = path  // cursor is on another display: dim this one completely
             return
         }
         let rect = CGRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
         let hole: CGPath
         switch settings.shape {
         case .circle: hole = CGPath(ellipseIn: rect, transform: nil)
-        case .roundedSquare: hole = CGPath(roundedRect: rect, cornerWidth: side * 0.18, cornerHeight: side * 0.18, transform: nil)
+        case .roundedSquare:
+            hole = CGPath(roundedRect: rect, cornerWidth: side * 0.18, cornerHeight: side * 0.18, transform: nil)
         case .square: hole = CGPath(rect: rect, transform: nil)
         }
         path.addPath(hole)
@@ -326,7 +337,8 @@ private final class SpotView: NSView {
         }
         if settings.centerDot {
             let r: CGFloat = 4
-            dot.path = CGPath(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r), transform: nil)
+            dot.path = CGPath(
+                ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r), transform: nil)
             dot.fillColor = settings.borderColor.cgColor
         }
     }
@@ -334,6 +346,8 @@ private final class SpotView: NSView {
 
 extension NSScreen {
     var displayID: CGDirectDisplayID? {
-        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDirectDisplayID($0.uint32Value) }
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map {
+            CGDirectDisplayID($0.uint32Value)
+        }
     }
 }

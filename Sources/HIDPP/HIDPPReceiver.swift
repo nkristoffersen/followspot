@@ -17,8 +17,9 @@ public struct HIDPPReceiver: Sendable {
     /// Read long register 0xB5 (pairing information) with the given sub-page.
     public func readPairingRegister(_ subpage: UInt8, _ arg: UInt8 = 0) throws -> [UInt8] {
         // [0x10, 0xFF, 0x83 (get long register), 0xB5, subpage, arg, 0]
-        let msg = HIDPPMessage(reportID: .short, deviceIndex: 0xFF, featureIndex: 0x83,
-                               function: 0xB, softwareID: 0x5, params: [subpage, arg, 0])
+        let msg = HIDPPMessage(
+            reportID: .short, deviceIndex: 0xFF, featureIndex: 0x83,
+            function: 0xB, softwareID: 0x5, params: [subpage, arg, 0])
         return try channel.request(msg, timeout: 0.5, assignSoftwareID: false).params
     }
 

@@ -11,7 +11,8 @@ final class MenuSlider: NSView {
 
     init(title: String, range: ClosedRange<Double>, format: @escaping (Double) -> String) {
         self.format = format
-        slider = NSSlider(value: range.lowerBound, minValue: range.lowerBound, maxValue: range.upperBound, target: nil, action: nil)
+        slider = NSSlider(
+            value: range.lowerBound, minValue: range.lowerBound, maxValue: range.upperBound, target: nil, action: nil)
         super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
         titleLabel.stringValue = title
         titleLabel.font = .menuFont(ofSize: 0)

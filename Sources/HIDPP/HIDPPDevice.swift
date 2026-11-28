@@ -13,14 +13,19 @@ public final class HIDPPDevice: @unchecked Sendable {
         self.deviceIndex = deviceIndex
     }
 
-    func call(_ featureIndex: UInt8, _ function: UInt8, _ params: [UInt8] = [], timeout: TimeInterval = 1.0) throws -> [UInt8] {
-        let msg = HIDPPMessage(deviceIndex: deviceIndex, featureIndex: featureIndex, function: function,
-                               softwareID: 0, params: params)
+    func call(_ featureIndex: UInt8, _ function: UInt8, _ params: [UInt8] = [], timeout: TimeInterval = 1.0) throws
+        -> [UInt8]
+    {
+        let msg = HIDPPMessage(
+            deviceIndex: deviceIndex, featureIndex: featureIndex, function: function,
+            softwareID: 0, params: params)
         return try channel.request(msg, timeout: timeout).params
     }
 
     func call(feature: HIDPPFeatureID, _ function: UInt8, _ params: [UInt8] = []) throws -> [UInt8] {
-        guard let idx = try featureIndex(feature.rawValue) else { throw HIDPPError.featureNotSupported(feature.rawValue) }
+        guard let idx = try featureIndex(feature.rawValue) else {
+            throw HIDPPError.featureNotSupported(feature.rawValue)
+        }
         return try call(idx, function, params)
     }
 
@@ -34,12 +39,17 @@ public final class HIDPPDevice: @unchecked Sendable {
     /// Root.getFeature — returns the feature's index, or nil if the device lacks it.
     public func featureIndex(_ id: UInt16) throws -> UInt8? {
         cacheLock.lock()
-        if let cached = featureIndexCache[id] { cacheLock.unlock(); return cached }
+        if let cached = featureIndexCache[id] {
+            cacheLock.unlock()
+            return cached
+        }
         cacheLock.unlock()
         let p = try call(0x00, 0x0, be16Bytes(id))
         guard let idx = p.first else { throw HIDPPError.malformedResponse }
         if idx == 0 && id != 0 { return nil }
-        cacheLock.lock(); featureIndexCache[id] = idx; cacheLock.unlock()
+        cacheLock.lock()
+        featureIndexCache[id] = idx
+        cacheLock.unlock()
         return idx
     }
 
@@ -124,8 +134,10 @@ public final class HIDPPDevice: @unchecked Sendable {
             let p = try call(idx, 0x1, [i])
             guard p.count >= 9 else { continue }
             let flags = UInt16(p[4]) | (UInt16(p[8]) << 8)
-            controls.append(ReprogControl(cid: be16(p[0], p[1]), tid: be16(p[2], p[3]), flags: flags,
-                                          position: p[5], group: p[6], groupMask: p[7]))
+            controls.append(
+                ReprogControl(
+                    cid: be16(p[0], p[1]), tid: be16(p[2], p[3]), flags: flags,
+                    position: p[5], group: p[6], groupMask: p[7]))
         }
         return controls
     }

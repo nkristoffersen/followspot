@@ -29,14 +29,15 @@ public struct ButtonGesture: Sendable {
     private var lastTapReleasedAt: TimeInterval?
     private var lastQuickTapAt: TimeInterval?
 
-    public init(tapMaxDuration: TimeInterval = 0.3, doubleTapWindow: TimeInterval = 0.35, doubleTapEnabled: Bool = true) {
+    public init(tapMaxDuration: TimeInterval = 0.3, doubleTapWindow: TimeInterval = 0.35, doubleTapEnabled: Bool = true)
+    {
         self.tapMaxDuration = tapMaxDuration
         self.doubleTapWindow = doubleTapWindow
         self.doubleTapEnabled = doubleTapEnabled
     }
 
     public mutating func press(at time: TimeInterval) -> [Action] {
-        guard pressedAt == nil else { return [] } // repeated "held" reports
+        guard pressedAt == nil else { return [] }  // repeated "held" reports
         pressedAt = time
         return [.cancelScheduledHide, .show]
     }

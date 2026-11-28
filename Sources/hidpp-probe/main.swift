@@ -23,7 +23,10 @@ for hid in interfaces {
     let channel = HIDPPChannel(device: hid)
     channel.debugLogging = debug
     print(String(format: "== %@ (PID 0x%04X, %@)", channel.productName, channel.productID, channel.transport))
-    do { try channel.open() } catch { print("   open failed: \(error)"); continue }
+    do { try channel.open() } catch {
+        print("   open failed: \(error)")
+        continue
+    }
 
     if channel.isReceiver {
         for paired in HIDPPReceiver(channel: channel).boltPairedDevices() { print("   paired \(paired)") }
@@ -46,17 +49,19 @@ for hid in interfaces {
 
         if let features = try? dev.features() {
             print("   features:")
-            features.forEach { print("     \($0)") }
+            for feature in features { print("     \(feature)") }
         }
         if let battery = try? dev.battery() { print("   battery: \(battery)") }
         if let controls = try? dev.reprogControls() {
             print("   controls:")
-            controls.forEach { print("     \($0)") }
+            for control in controls { print("     \(control)") }
             if args.contains("--listen") || args.contains("--map") { listeners.append((dev, controls)) }
         }
         if args.contains("--vibrate") {
-            do { try dev.vibrate(length: 3, intensity: 160); print("   vibrate: ok") }
-            catch { print("   vibrate: \(error)") }
+            do {
+                try dev.vibrate(length: 3, intensity: 160)
+                print("   vibrate: ok")
+            } catch { print("   vibrate: \(error)") }
         }
     }
 }
@@ -68,7 +73,8 @@ if args.contains("--map"), let (dev, controls) = listeners.first, let fi = dev.r
     var seen: [UInt16] = []
     dev.channel.notificationHandler = { msg in
         guard msg.deviceIndex == dev.deviceIndex,
-              case .buttons(let cids)? = ReprogEvent(message: msg, reprogFeatureIndex: fi) else { return }
+            case .buttons(let cids)? = ReprogEvent(message: msg, reprogFeatureIndex: fi)
+        else { return }
         stateLock.lock()
         let isNewPress = seen.isEmpty && !cids.isEmpty
         if isNewPress { seen = cids }
@@ -78,10 +84,14 @@ if args.contains("--map"), let (dev, controls) = listeners.first, let fi = dev.r
     for c in controls where c.isDivertable { try? dev.setDiverted(cid: c.cid, divert: true) }
     for name in ["TOP", "MIDDLE", "BOTTOM"] {
         Thread.sleep(forTimeInterval: 1.0)
-        stateLock.lock(); seen = []; stateLock.unlock()
+        stateLock.lock()
+        seen = []
+        stateLock.unlock()
         print(">>> Press and release the \(name) button once now (10s)...")
         if pressed.wait(timeout: .now() + 10) == .success {
-            stateLock.lock(); let cids = seen; stateLock.unlock()
+            stateLock.lock()
+            let cids = seen
+            stateLock.unlock()
             print("    \(name) = \(cids.map { String(format: "0x%04X", $0) })")
         } else {
             print("    \(name) = (nothing received)")
@@ -99,7 +109,8 @@ if !listeners.isEmpty {
         dev.channel.notificationHandler = { msg in
             let ts = String(format: "%7.3f", Date().timeIntervalSince(t0))
             guard msg.deviceIndex == dev.deviceIndex else {
-                print("   [other dev 0x\(String(msg.deviceIndex, radix: 16))] \(msg)"); return
+                print("   [other dev 0x\(String(msg.deviceIndex, radix: 16))] \(msg)")
+                return
             }
             if let ev = ReprogEvent(message: msg, reprogFeatureIndex: fi) {
                 switch ev {
@@ -111,8 +122,9 @@ if !listeners.isEmpty {
             }
         }
         for c in controls where c.isDivertable {
-            do { try dev.setDiverted(cid: c.cid, divert: true, rawXY: c.supportsRawXY) }
-            catch { print(String(format: "   divert 0x%04X failed: %@", c.cid, "\(error)")) }
+            do { try dev.setDiverted(cid: c.cid, divert: true, rawXY: c.supportsRawXY) } catch {
+                print(String(format: "   divert 0x%04X failed: %@", c.cid, "\(error)"))
+            }
         }
     }
     let cleanup: @convention(c) (Int32) -> Void = { _ in exit(0) }

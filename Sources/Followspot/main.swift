@@ -15,25 +15,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let tailMenuItem = NSMenuItem(title: "Laser Tail", action: #selector(toggleTail), keyEquivalent: "")
     private var modeItems: [PointerMode: NSMenuItem] = [:]
     private let sizeSlider = MenuSlider(title: "Size", range: 0...1, format: { _ in "" })
-    private let darknessSlider = MenuSlider(title: "Darkness", range: 0.1...0.95, format: { String(format: "%.0f%%", $0 * 100) })
+    private let darknessSlider = MenuSlider(
+        title: "Darkness", range: 0.1...0.95, format: { String(format: "%.0f%%", $0 * 100) })
     private let zoomSlider = MenuSlider(title: "Zoom", range: 1.25...6, format: { String(format: "%.1f×", $0) })
-    private let screenRecordingItem = NSMenuItem(title: "", action: #selector(openScreenRecordingSettings), keyEquivalent: "")
+    private let screenRecordingItem = NSMenuItem(
+        title: "", action: #selector(openScreenRecordingSettings), keyEquivalent: "")
     private var prefsWindow: NSWindow?
     private var previewWork: DispatchWorkItem?
     private var gesture = ButtonGesture()
     private var scheduledHide: DispatchWorkItem?
     private var scheduledClick: DispatchWorkItem?
-    private let doubleTapMenuItem = NSMenuItem(title: "Double-Tap to Toggle", action: #selector(toggleDoubleTap), keyEquivalent: "")
-    private let hideCursorMenuItem = NSMenuItem(title: "Hide Cursor While Using Remote", action: #selector(toggleHideCursor), keyEquivalent: "")
+    private let doubleTapMenuItem = NSMenuItem(
+        title: "Double-Tap to Toggle", action: #selector(toggleDoubleTap), keyEquivalent: "")
+    private let hideCursorMenuItem = NSMenuItem(
+        title: "Hide Cursor While Using Remote", action: #selector(toggleHideCursor), keyEquivalent: "")
     private let timer = PresentationTimer()
     private let timerToggleItem = NSMenuItem(title: "Start Timer", action: #selector(toggleTimer), keyEquivalent: "t")
     private let timerResetItem = NSMenuItem(title: "Reset Timer", action: #selector(resetTimer), keyEquivalent: "")
-    private let timerOnScreenItem = NSMenuItem(title: "Show Timer on Screen", action: #selector(toggleTimerOnScreen), keyEquivalent: "")
-    private let timerLengthSlider = MenuSlider(title: "Length", range: 1...120, format: { String(format: "%.0f min", $0) })
+    private let timerOnScreenItem = NSMenuItem(
+        title: "Show Timer on Screen", action: #selector(toggleTimerOnScreen), keyEquivalent: "")
+    private let timerLengthSlider = MenuSlider(
+        title: "Length", range: 1...120, format: { String(format: "%.0f min", $0) })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--mode"), i + 1 < CommandLine.arguments.count,
-           let m = PointerMode(rawValue: CommandLine.arguments[i + 1]) {
+            let m = PointerMode(rawValue: CommandLine.arguments[i + 1])
+        {
             settings.mode = m
         }
 
@@ -62,12 +69,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.gesture.doubleTapEnabled = self.settings.doubleTapToggle
             let now = ProcessInfo.processInfo.systemUptime
             self.perform(held ? self.gesture.press(at: now) : self.gesture.release(at: now))
-            if held { self.overlay.presenterActivity() } // hide the cursor (stays hidden until the trackpad moves)
+            if held { self.overlay.presenterActivity() }  // hide the cursor (stays hidden until the trackpad moves)
         }
         presenter.onTap = { [weak self] in
             debugLog("tap enabled=\(self?.settings.enabled ?? false)")
             guard let self else { return }
-            guard self.settings.enabled else { self.postClick(); return }
+            guard self.settings.enabled else {
+                self.postClick()
+                return
+            }
             self.overlay.presenterActivity()
             self.previewWork?.cancel()
             self.gesture.doubleTapEnabled = self.settings.doubleTapToggle
@@ -80,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         presenter.start()
         if CommandLine.arguments.contains("--preview") { preview() }
         if CommandLine.arguments.contains("--start-timer") { timer.toggle() }
+        if CommandLine.arguments.contains("--preferences") { showPreferences() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -123,8 +134,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-            guard let ev = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: location,
-                                   mouseButton: .left) else { continue }
+            guard
+                let ev = CGEvent(
+                    mouseEventSource: nil, mouseType: type, mouseCursorPosition: location,
+                    mouseButton: .left)
+            else { continue }
             ev.setIntegerValueField(.eventSourceUserData, value: PresenterController.syntheticEventTag)
             ev.post(tap: .cghidEventTap)
         }
@@ -132,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Turn the overlay off and forget any sticky (double-tapped) state.
     private func resetOverlay() {
-        CursorHider.show() // e.g. the presenter disconnected or the app was disabled
+        CursorHider.show()  // e.g. the presenter disconnected or the app was disabled
         gesture.reset()
         scheduledHide?.cancel()
         scheduledHide = nil
@@ -170,13 +184,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.settings.zoom = value
             self?.overlay.refresh()
         }
-        let sizeItem = NSMenuItem(); sizeItem.view = sizeSlider
-        let zoomItem = NSMenuItem(); zoomItem.view = zoomSlider
+        let sizeItem = NSMenuItem()
+        sizeItem.view = sizeSlider
+        let zoomItem = NSMenuItem()
+        zoomItem.view = zoomSlider
         darknessSlider.onChange = { [weak self] value in
             self?.settings.shadeOpacity = value
             self?.overlay.refresh()
         }
-        let darknessItem = NSMenuItem(); darknessItem.view = darknessSlider
+        let darknessItem = NSMenuItem()
+        darknessItem.view = darknessSlider
         menu.addItem(sizeItem)
         menu.addItem(darknessItem)
         menu.addItem(zoomItem)
@@ -197,7 +214,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.settings.timerMinutes = value.rounded()
             self?.timer.refresh()
         }
-        let lengthItem = NSMenuItem(); lengthItem.view = timerLengthSlider
+        let lengthItem = NSMenuItem()
+        lengthItem.view = timerLengthSlider
         menu.addItem(lengthItem)
         menu.addItem(timerOnScreenItem)
         menu.addItem(.separator())
@@ -207,8 +225,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Preview", action: #selector(preview), keyEquivalent: "p").target = self
         menu.addItem(withTitle: "Preferences…", action: #selector(showPreferences), keyEquivalent: ",").target = self
         if !AXIsProcessTrusted() {
-            menu.addItem(withTitle: "Grant Accessibility (smoother pointer)…", action: #selector(requestAccessibility),
-                         keyEquivalent: "").target = self
+            menu.addItem(
+                withTitle: "Grant Accessibility (smoother pointer)…", action: #selector(requestAccessibility),
+                keyEquivalent: ""
+            ).target = self
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Followspot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -240,11 +260,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tailMenuItem.state = settings.laserTail ? .on : .off
         doubleTapMenuItem.state = settings.doubleTapToggle ? .on : .off
         hideCursorMenuItem.state = settings.hideCursor ? .on : .off
-        if !settings.hideCursor { CursorHider.show() } // also catches the Preferences toggle
+        if !settings.hideCursor { CursorHider.show() }  // also catches the Preferences toggle
         timerLengthSlider.configure(title: "Length", range: 1...120, value: settings.timerMinutes)
         timerOnScreenItem.state = settings.timerShowOnScreen ? .on : .off
         updateTimerUI()
-        presenter.setTapDiverted(settings.doubleTapToggle) // also catches the Preferences toggle
+        presenter.setTapDiverted(settings.doubleTapToggle)  // also catches the Preferences toggle
         tailMenuItem.isHidden = mode.laserColor == nil
     }
 
@@ -283,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleDoubleTap() {
         settings.doubleTapToggle.toggle()
-        if !settings.doubleTapToggle { resetOverlay() } // don't leave it stuck on
+        if !settings.doubleTapToggle { resetOverlay() }  // don't leave it stuck on
         syncMenu()
     }
 
@@ -315,10 +335,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.imagePosition = .imageLeading
             let phase = timer.phase
             var attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+                .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
             ]
-            if phase == .warning || phase == .overtime { attrs[.foregroundColor] = phase.color }
-            else if !timer.isRunning { attrs[.foregroundColor] = NSColor.secondaryLabelColor }
+            if phase == .warning || phase == .overtime {
+                attrs[.foregroundColor] = phase.color
+            } else if !timer.isRunning {
+                attrs[.foregroundColor] = NSColor.secondaryLabelColor
+            }
             button.attributedTitle = NSAttributedString(string: " " + timer.text, attributes: attrs)
         } else if statusItem.length != NSStatusItem.squareLength {
             statusItem.length = NSStatusItem.squareLength
@@ -354,13 +377,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showPreferences() {
         if prefsWindow == nil {
-            let view = PreferencesView(onPreview: { [weak self] in self?.preview() },
-                                       onChange: { [weak self] in
-                                           self?.overlay.refresh(); self?.syncMenu(); self?.timer.refresh()
-                                       })
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            let view = PreferencesView(
+                onPreview: { [weak self] in self?.preview() },
+                onChange: { [weak self] in
+                    self?.overlay.refresh()
+                    self?.syncMenu()
+                    self?.timer.refresh()
+                })
+            let hosting = NSHostingController(rootView: view)
+            hosting.sizingOptions = [.minSize]  // resizable: SwiftUI only sets the minimum
+            let window = NSWindow(contentViewController: hosting)
             window.title = "Followspot Preferences"
-            window.styleMask = [.titled, .closable]
+            window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+            window.setContentSize(NSSize(width: PreferencesView.initialWidth, height: PreferencesView.initialHeight))
+            window.setFrameAutosaveName("FollowspotPreferences")  // remember the user's size
             window.isReleasedWhenClosed = false
             window.center()
             prefsWindow = window

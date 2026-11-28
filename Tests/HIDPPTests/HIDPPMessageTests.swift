@@ -1,9 +1,11 @@
 import XCTest
+
 @testable import HIDPP
 
 final class HIDPPMessageTests: XCTestCase {
     func testEncodesLongReportPadded() {
-        let m = HIDPPMessage(deviceIndex: 4, featureIndex: 0x0B, function: 3, softwareID: 0xA, params: [0x00, 0xD8, 0x33])
+        let m = HIDPPMessage(
+            deviceIndex: 4, featureIndex: 0x0B, function: 3, softwareID: 0xA, params: [0x00, 0xD8, 0x33])
         XCTAssertEqual(m.bytes.count, 20)
         XCTAssertEqual(Array(m.bytes.prefix(7)), [0x11, 0x04, 0x0B, 0x3A, 0x00, 0xD8, 0x33])
         XCTAssertTrue(m.bytes.dropFirst(7).allSatisfy { $0 == 0 })
@@ -32,7 +34,8 @@ final class HIDPPMessageTests: XCTestCase {
     }
 
     func testMatchesRegisterReply() {
-        let req = HIDPPMessage(reportID: .short, deviceIndex: 0xFF, featureIndex: 0x83, function: 0xB, softwareID: 5, params: [0x54, 0, 0])
+        let req = HIDPPMessage(
+            reportID: .short, deviceIndex: 0xFF, featureIndex: 0x83, function: 0xB, softwareID: 5, params: [0x54, 0, 0])
         let reply = HIDPPMessage(bytes: [0x11, 0xFF, 0x83, 0xB5, 0x54, 0x44, 0x06, 0xB5])!
         XCTAssertTrue(req.isAnswered(by: reply))
         let err = HIDPPMessage(bytes: [0x10, 0xFF, 0x8F, 0x83, 0xB5, 0x08, 0x00])!

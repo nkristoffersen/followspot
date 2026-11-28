@@ -14,8 +14,10 @@ final class PresentationTimer {
 
     init() {
         clock = CountdownClock(duration: Settings.shared.timerMinutes * 60)
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
     }
@@ -44,8 +46,9 @@ final class PresentationTimer {
     func refresh() {
         clock.duration = settings.timerMinutes * 60
         let progress = clock.duration > 0 ? min(1, clock.elapsed(at: now) / clock.duration) : 1
-        hud.update(visible: settings.timerShowOnScreen && clock.hasStarted,
-                   text: text, phase: phase, paused: !clock.isRunning, progress: progress)
+        hud.update(
+            visible: settings.timerShowOnScreen && clock.hasStarted,
+            text: text, phase: phase, paused: !clock.isRunning, progress: progress)
         onTick?()
     }
 
@@ -81,19 +84,23 @@ final class TimerHUD {
 
     func update(visible: Bool, text: String, phase: CountdownClock.Phase, paused: Bool, progress: Double) {
         guard visible else {
-            windows.values.forEach { $0.orderOut(nil) }
+            for window in windows.values { window.orderOut(nil) }
             return
         }
         let screens = targetScreens()
         let ids = Set(screens.compactMap(\.displayID))
-        for (id, w) in windows where !ids.contains(id) { w.orderOut(nil); windows[id] = nil }
+        for (id, w) in windows where !ids.contains(id) {
+            w.orderOut(nil)
+            windows[id] = nil
+        }
         for screen in screens {
             guard let id = screen.displayID else { continue }
             let w = windows[id] ?? HUDWindow()
             windows[id] = w
             w.sharingType = settings.timerHideFromSharing ? .none : .readOnly
-            w.hudView.configure(text: text, color: phase.color, paused: paused, progress: progress,
-                                fontSize: settings.timerSize)
+            w.hudView.configure(
+                text: text, color: phase.color, paused: paused, progress: progress,
+                fontSize: settings.timerSize)
             w.place(on: screen, corner: settings.timerCorner)
             if !w.isVisible { w.orderFrontRegardless() }
         }
@@ -102,15 +109,15 @@ final class TimerHUD {
     private func targetScreens() -> [NSScreen] {
         let all = NSScreen.screens
         switch settings.timerDisplay {
-        case "": return Array(all.prefix(1)) // screens[0] is the one with the menu bar
+        case "": return Array(all.prefix(1))  // screens[0] is the one with the menu bar
         case "*": return all
         case let name: return all.filter { $0.localizedName == name }.nilIfEmpty ?? Array(all.prefix(1))
         }
     }
 }
 
-private extension Array {
-    var nilIfEmpty: Self? { isEmpty ? nil : self }
+extension Array {
+    fileprivate var nilIfEmpty: Self? { isEmpty ? nil : self }
 }
 
 private final class HUDWindow: NSWindow {
@@ -122,7 +129,7 @@ private final class HUDWindow: NSWindow {
         backgroundColor = .clear
         hasShadow = false
         ignoresMouseEvents = true
-        level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1) // above the overlay
+        level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)  // above the overlay
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
         animationBehavior = .none
@@ -199,8 +206,10 @@ private final class HUDView: NSView {
         let t = label.intrinsicContentSize
         label.frame = NSRect(x: x, y: (bounds.height - t.height) / 2 + 1, width: t.width, height: t.height)
         // Thin progress line along the bottom edge.
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        let lineH: CGFloat = 3, inset = bounds.height * 0.28
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let lineH: CGFloat = 3
+        let inset = bounds.height * 0.28
         track.frame = NSRect(x: inset, y: 4, width: bounds.width - inset * 2, height: lineH)
         track.cornerRadius = lineH / 2
         bar.frame = NSRect(x: inset, y: 4, width: (bounds.width - inset * 2) * progress, height: lineH)

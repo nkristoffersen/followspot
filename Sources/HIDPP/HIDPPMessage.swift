@@ -75,7 +75,7 @@ public struct HIDPPMessage: Equatable, Sendable, CustomStringConvertible {
 
     /// For an error response, the feature index and function byte the error refers to.
     public var errorTarget: (featureIndex: UInt8, functionByte: UInt8)? {
-        guard (isError20 || isError10), params.count >= 2 else { return nil }
+        guard isError20 || isError10, params.count >= 2 else { return nil }
         // Error layout: [.., 0xFF|0x8F, origFeatureIndex, origFunctionByte, errorCode]
         // Here the "function" nibble pair holds origFeatureIndex, params[0] origFunctionByte.
         return ((function << 4) | softwareID, params[0])
@@ -103,8 +103,8 @@ public struct HIDPPMessage: Equatable, Sendable, CustomStringConvertible {
     }
 }
 
-public extension Array where Element == UInt8 {
-    var hex: String { map { String(format: "%02x", $0) }.joined(separator: " ") }
+extension Array where Element == UInt8 {
+    public var hex: String { map { String(format: "%02x", $0) }.joined(separator: " ") }
 }
 
 func be16(_ hi: UInt8, _ lo: UInt8) -> UInt16 { (UInt16(hi) << 8) | UInt16(lo) }

@@ -1,4 +1,4 @@
-name: Build
+name: CI
 
 on:
   push:
@@ -7,17 +7,30 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: write # create releases on tags
-
 jobs:
-  build:
+  lint:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: swift format lint
+        # Style config lives in .swift-format. Fix locally with:
+        #   swift format --in-place --recursive Sources Tests Package.swift scripts/rasterize-svg.swift
+        run: swift format lint --recursive --strict Sources Tests Package.swift scripts/rasterize-svg.swift
 
-      - name: Test
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
         run: swift test
+
+  build:
+    needs: [lint, test]
+    runs-on: macos-15
+    permissions:
+      contents: write # create releases on tags
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Build universal app (ad-hoc signed)
         run: ARCHS="arm64 x86_64" SIGN_IDENTITY=- ./scripts/bundle.sh

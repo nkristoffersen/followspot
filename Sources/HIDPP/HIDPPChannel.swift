@@ -69,11 +69,13 @@ public final class HIDPPChannel: @unchecked Sendable {
                     }
                     channel.handleInput(bytes)
                 }, ctx)
-            IOHIDDeviceRegisterRemovalCallback(self.device, { context, _, _ in
-                guard let context else { return }
-                let channel = Unmanaged<HIDPPChannel>.fromOpaque(context).takeUnretainedValue()
-                channel.removalHandler?()
-            }, ctx)
+            IOHIDDeviceRegisterRemovalCallback(
+                self.device,
+                { context, _, _ in
+                    guard let context else { return }
+                    let channel = Unmanaged<HIDPPChannel>.fromOpaque(context).takeUnretainedValue()
+                    channel.removalHandler?()
+                }, ctx)
             IOHIDDeviceScheduleWithRunLoop(self.device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
             ready.signal()
             while !Thread.current.isCancelled {
@@ -108,8 +110,10 @@ public final class HIDPPChannel: @unchecked Sendable {
 
     /// Sends a request and blocks until the matching reply (or error) arrives.
     @discardableResult
-    public func request(_ message: HIDPPMessage, timeout: TimeInterval = 1.0,
-                        assignSoftwareID: Bool = true) throws -> HIDPPMessage {
+    public func request(
+        _ message: HIDPPMessage, timeout: TimeInterval = 1.0,
+        assignSoftwareID: Bool = true
+    ) throws -> HIDPPMessage {
         requestLock.lock()
         defer { requestLock.unlock() }
 
@@ -126,7 +130,9 @@ public final class HIDPPChannel: @unchecked Sendable {
         do {
             try send(message)
         } catch {
-            lock.lock(); pending = nil; lock.unlock()
+            lock.lock()
+            pending = nil
+            lock.unlock()
             throw error
         }
 

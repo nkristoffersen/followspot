@@ -46,10 +46,15 @@ xattr -dr com.apple.quarantine /Applications/Followspot.app
 ## Build & run
 
 ```bash
+swift format lint --recursive --strict Sources Tests Package.swift scripts/rasterize-svg.swift
 swift test
 ./scripts/bundle.sh
 open build/Followspot.app
 ```
+
+CI runs the same three steps (lint, test, build) on every push and pull request; tagging `v*`
+publishes the built app as a GitHub release. Style lives in `.swift-format`; fix lint findings
+with `swift format --in-place --recursive Sources Tests Package.swift scripts/rasterize-svg.swift`.
 
 macOS may ask for **Input Monitoring** (to talk to the receiver). Granting **Accessibility** (menu item)
 makes pointer motion post real mouse-move events so apps show hover states. The magnifier needs

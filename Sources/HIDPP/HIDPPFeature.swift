@@ -72,7 +72,8 @@ public struct ReprogControl: Sendable, CustomStringConvertible {
         if isPersistentlyDivertable { caps.append("persist") }
         if supportsRawXY { caps.append("rawXY") }
         if isVirtual { caps.append("virtual") }
-        return String(format: "CID 0x%04X  TID 0x%04X  pos %d  group %d  flags 0x%04X  ", cid, tid, position, group, flags)
+        return String(
+            format: "CID 0x%04X  TID 0x%04X  pos %d  group %d  flags 0x%04X  ", cid, tid, position, group, flags)
             + caps.joined(separator: ",")
     }
 }

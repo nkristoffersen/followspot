@@ -57,7 +57,7 @@ enum PointerMode: String, CaseIterable, Identifiable {
 final class Settings: ObservableObject {
     static let shared = Settings()
 
-    @AppStorage("spotSize") var spotSize: Double = 32          // % of screen height
+    @AppStorage("spotSize") var spotSize: Double = 32  // % of screen height
     @AppStorage("shadeOpacity") var shadeOpacity: Double = 0.65
     @AppStorage("shadeColor") var shadeColorHex: String = "#000000"
     @AppStorage("shape") var shapeRaw: String = SpotShape.circle.rawValue
@@ -70,8 +70,8 @@ final class Settings: ObservableObject {
     @AppStorage("pointerAcceleration") var pointerAcceleration: Double = 1.4
     @AppStorage("enabled") var enabled: Bool = true
     @AppStorage("mode") var modeRaw: String = PointerMode.spotlight.rawValue
-    @AppStorage("laserSize") var laserSize: Double = 16            // points (dot diameter)
-    @AppStorage("magnifierSize") var magnifierSize: Double = 30    // % of screen height
+    @AppStorage("laserSize") var laserSize: Double = 16  // points (dot diameter)
+    @AppStorage("magnifierSize") var magnifierSize: Double = 30  // % of screen height
     @AppStorage("zoom") var zoom: Double = 2.5
     @AppStorage("magnifierDim") var magnifierDim: Bool = false
     @AppStorage("hideCursor") var hideCursor: Bool = true
@@ -87,7 +87,7 @@ final class Settings: ObservableObject {
     @AppStorage("timerShowInMenuBar") var timerShowInMenuBar: Bool = true
     @AppStorage("timerHideFromSharing") var timerHideFromSharing: Bool = true
     @AppStorage("timerCorner") var timerCornerRaw: String = TimerCorner.topRight.rawValue
-    @AppStorage("timerSize") var timerSize: Double = 28              // font size, points
+    @AppStorage("timerSize") var timerSize: Double = 28  // font size, points
     /// "" = display with the menu bar, "*" = every display, otherwise a display's localized name.
     @AppStorage("timerDisplay") var timerDisplay: String = ""
 
@@ -114,14 +114,16 @@ extension NSColor {
         var s = hex.trimmingCharacters(in: .whitespaces)
         if s.hasPrefix("#") { s.removeFirst() }
         guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
-        self.init(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
-                  blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        self.init(
+            srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+            blue: CGFloat(v & 0xFF) / 255, alpha: 1)
     }
 
     var hexString: String {
         guard let c = usingColorSpace(.sRGB) else { return "#000000" }
-        return String(format: "#%02X%02X%02X", Int(round(c.redComponent * 255)),
-                      Int(round(c.greenComponent * 255)), Int(round(c.blueComponent * 255)))
+        return String(
+            format: "#%02X%02X%02X", Int(round(c.redComponent * 255)),
+            Int(round(c.greenComponent * 255)), Int(round(c.blueComponent * 255)))
     }
 }
 
