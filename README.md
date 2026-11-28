@@ -36,7 +36,8 @@ Next/Back keep their native behaviour. The overlay stays visible to screen shari
 Grab `Followspot.zip` from the [latest release](https://github.com/nkristoffersen/followspot/releases/latest)
 (universal: Apple silicon + Intel, macOS 14+). Unzip it and move `Followspot.app` to Applications.
 
-Release builds are **not notarized** yet, so Gatekeeper blocks the first launch. Open it once, then
+Release builds are **not notarized** yet (it's set up and switches on once the Developer ID secrets
+are added, see [docs/RELEASING.md](docs/RELEASING.md)), so Gatekeeper blocks the first launch. Open it once, then
 go to System Settings → Privacy & Security → **Open Anyway**, or run:
 
 ```bash
@@ -53,7 +54,7 @@ open build/Followspot.app
 ```
 
 CI runs the same three steps (lint, test, build) on every push and pull request; tagging `v*`
-publishes the built app as a GitHub release. Style lives in `.swift-format`; fix lint findings
+publishes the built app as a GitHub release (see [docs/RELEASING.md](docs/RELEASING.md)). Style lives in `.swift-format`; fix lint findings
 with `swift format --in-place --recursive Sources Tests Package.swift scripts/rasterize-svg.swift`.
 
 macOS may ask for **Input Monitoring** (to talk to the receiver). Granting **Accessibility** (menu item)

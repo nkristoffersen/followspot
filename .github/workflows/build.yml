@@ -30,19 +30,69 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: write # create releases on tags
+    env:
+      # Release signing switches on once these repository secrets exist (docs/RELEASING.md).
+      # Without them (and on pull requests from forks) the app is ad-hoc signed as before.
+      HAS_DEVELOPER_ID: ${{ secrets.DEVELOPER_ID_P12_BASE64 != '' }}
+      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build universal app (ad-hoc signed)
-        run: ARCHS="arm64 x86_64" SIGN_IDENTITY=- ./scripts/bundle.sh
+      - name: Import Developer ID certificate
+        if: env.HAS_DEVELOPER_ID == 'true'
+        env:
+          P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | awk -F'"' -v team="($TEAM_ID)" '/Developer ID Application/ && index($2, team) { print $2; exit }')"
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity for team $TEAM_ID in the certificate"
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build universal app
+        # SIGN_IDENTITY comes from the import step, or is ad-hoc ("-") without secrets.
+        run: ARCHS="arm64 x86_64" SIGN_IDENTITY="${SIGN_IDENTITY:--}" ./scripts/bundle.sh
 
       - name: Verify
         run: |
           lipo -info build/Followspot.app/Contents/MacOS/Followspot
           codesign --verify --deep --strict build/Followspot.app
+          codesign -dv build/Followspot.app 2>&1 | grep -E "Authority|TeamIdentifier|Signature" || true
+
+      - name: Notarize and staple
+        # Only for releases: it uploads the app to Apple and takes a few minutes.
+        if: env.HAS_DEVELOPER_ID == 'true' && env.IS_RELEASE == 'true'
+        env:
+          NOTARY_KEY_BASE64: ${{ secrets.NOTARY_API_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
+        run: |
+          if [ -z "$NOTARY_KEY_BASE64" ] || [ -z "$NOTARY_KEY_ID" ] || [ -z "$NOTARY_ISSUER_ID" ]; then
+            echo "::error::Developer ID is configured but the NOTARY_API_* secrets are missing"
+            exit 1
+          fi
+          export NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          echo "$NOTARY_KEY_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
+          ./scripts/notarize.sh
+          rm "$NOTARY_KEY_PATH"
 
       - name: Zip
-        run: ditto -c -k --keepParent build/Followspot.app build/Followspot.zip
+        # notarize.sh already wrote the zip of the stapled app.
+        run: '[ -f build/Followspot.zip ] || ditto -c -k --keepParent build/Followspot.app build/Followspot.zip'
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,7 +100,18 @@ jobs:
           path: build/Followspot.zip
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.IS_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/Followspot.zip --title "Followspot $GITHUB_REF_NAME" --generate-notes
+        run: |
+          if [ "$HAS_DEVELOPER_ID" = "true" ]; then
+            NOTE="Signed with Developer ID and notarized by Apple."
+          else
+            NOTE="Not notarized yet: on first launch use System Settings → Privacy & Security → Open Anyway (see README)."
+          fi
+          gh release create "$GITHUB_REF_NAME" build/Followspot.zip --title "Followspot $GITHUB_REF_NAME" \
+            --notes "$NOTE" --generate-notes
+
+      - name: Clean up keychain
+        if: always() && env.HAS_DEVELOPER_ID == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
