@@ -1,6 +1,15 @@
 import AppKit
 import CoreMedia
+import OSLog
 import ScreenCaptureKit
+
+private let osLog = Logger(subsystem: "dev.limelight.Limelight", category: "magnifier")
+
+/// Logs to the unified log and to stderr (visible with `open --stderr <file>`).
+private enum log {
+    static func notice(_ s: String) { osLog.notice("\(s, privacy: .public)"); fputs("[magnifier] \(s)\n", stderr) }
+    static func error(_ s: String) { osLog.error("\(s, privacy: .public)"); fputs("[magnifier] ERROR \(s)\n", stderr) }
+}
 
 /// Streams one display (excluding Limelight's own windows) so the magnifier lens can show a
 /// zoomed copy of what is under the cursor. Requires Screen Recording permission.
@@ -21,6 +30,7 @@ final class ScreenMagnifier: NSObject {
         output.onSurface = { [weak self] surface in
             DispatchQueue.main.async {
                 guard let self, self.stream != nil else { return }
+                if self.latestFrame == nil { log.notice("first frame") }
                 self.latestFrame = surface
                 self.onFrame?()
             }
@@ -33,6 +43,7 @@ final class ScreenMagnifier: NSObject {
         guard id != displayID else { return }
         stop()
         displayID = id
+        log.notice("start display \(id) preflight=\(CGPreflightScreenCaptureAccess())")
         guard CGPreflightScreenCaptureAccess() else {
             // Shows the system prompt once; afterwards the user must enable it in System Settings.
             CGRequestScreenCaptureAccess()
@@ -57,8 +68,10 @@ final class ScreenMagnifier: NSObject {
                 let stream = SCStream(filter: filter, configuration: config, delegate: nil)
                 try stream.addStreamOutput(self.output, type: .screen, sampleHandlerQueue: self.output.queue)
                 try await stream.startCapture()
+                log.notice("capture started \(config.width)x\(config.height)")
                 if self.displayID == id { self.stream = stream } else { try? await stream.stopCapture() }
             } catch {
+                log.error("capture failed: \(error)")
                 self?.onError?("Magnifier needs Screen Recording permission (System Settings → Privacy & Security). \(error.localizedDescription)")
             }
         }

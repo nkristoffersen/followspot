@@ -18,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let screenRecordingItem = NSMenuItem(title: "", action: #selector(openScreenRecordingSettings), keyEquivalent: "")
     private var prefsWindow: NSWindow?
     private var previewWork: DispatchWorkItem?
+    private var gesture = ButtonGesture()
+    private var scheduledHide: DispatchWorkItem?
+    private var scheduledClick: DispatchWorkItem?
+    private let doubleTapMenuItem = NSMenuItem(title: "Double-Tap to Toggle", action: #selector(toggleDoubleTap), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let i = CommandLine.arguments.firstIndex(of: "--mode"), i + 1 < CommandLine.arguments.count,
@@ -32,6 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         presenter.onStatusChange = { [weak self] status, battery in
             self?.statusMenuItem.title = status.label
+            // Only on a real disconnect: the presenter also goes "asleep" after idling, and a
+            // double-tapped (sticky) overlay must survive that.
+            if case .searching = status { self?.resetOverlay() }
             self?.batteryMenuItem.title = "Battery: " + (battery?.description ?? "–")
             if case .connected = status {
                 self?.statusItem.button?.appearsDisabled = false
@@ -40,10 +47,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         presenter.onHighlight = { [weak self] held in
+            debugLog("highlight held=\(held) enabled=\(self?.settings.enabled ?? false)")
             guard let self, self.settings.enabled else { return }
             self.previewWork?.cancel()
-            held ? self.overlay.show() : self.overlay.hide()
+            self.gesture.doubleTapEnabled = self.settings.doubleTapToggle
+            let now = ProcessInfo.processInfo.systemUptime
+            self.perform(held ? self.gesture.press(at: now) : self.gesture.release(at: now))
         }
+        presenter.onTap = { [weak self] in
+            debugLog("tap enabled=\(self?.settings.enabled ?? false)")
+            guard let self else { return }
+            guard self.settings.enabled else { self.postClick(); return }
+            self.previewWork?.cancel()
+            self.gesture.doubleTapEnabled = self.settings.doubleTapToggle
+            self.perform(self.gesture.tap(at: ProcessInfo.processInfo.systemUptime))
+        }
+        presenter.setTapDiverted(settings.doubleTapToggle)
         overlay.onError = { [weak self] message in self?.showError(message) }
         presenter.start()
         if CommandLine.arguments.contains("--preview") { preview() }
@@ -52,6 +71,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         CursorHider.show()
         presenter.stop()
+    }
+
+    private func perform(_ actions: [ButtonGesture.Action]) {
+        debugLog("gesture -> \(actions) sticky=\(gesture.isSticky)")
+        for action in actions {
+            switch action {
+            case .show:
+                overlay.show()
+            case .hide:
+                overlay.hide()
+            case .cancelScheduledHide:
+                scheduledHide?.cancel()
+                scheduledHide = nil
+            case .scheduleHide(let delay):
+                scheduledHide?.cancel()
+                let work = DispatchWorkItem { [weak self] in self?.overlay.hide() }
+                scheduledHide = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            case .cancelScheduledClick:
+                scheduledClick?.cancel()
+                scheduledClick = nil
+            case .scheduleClick(let delay):
+                scheduledClick?.cancel()
+                let work = DispatchWorkItem { [weak self] in self?.postClick() }
+                scheduledClick = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            }
+        }
+    }
+
+    /// Replays the tap as the left click it would natively have been. Posting mouse events
+    /// needs Accessibility; without it the lone tap is dropped.
+    private func postClick() {
+        guard AXIsProcessTrusted(), let location = CGEvent(source: nil)?.location else {
+            debugLog("click dropped (no Accessibility)")
+            return
+        }
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: location, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+        }
+    }
+
+    /// Turn the overlay off and forget any sticky (double-tapped) state.
+    private func resetOverlay() {
+        gesture.reset()
+        scheduledHide?.cancel()
+        scheduledHide = nil
+        overlay.hide()
     }
 
     // MARK: Menu
@@ -92,6 +160,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tailMenuItem.target = self
         menu.addItem(tailMenuItem)
         menu.addItem(.separator())
+        doubleTapMenuItem.target = self
+        menu.addItem(doubleTapMenuItem)
 
         enabledMenuItem.target = self
         menu.addItem(enabledMenuItem)
@@ -127,6 +197,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         zoomSlider.configure(title: "Zoom", range: 1.25...6, value: settings.zoom)
         zoomSlider.setEnabled(mode == .magnifier)
         tailMenuItem.state = settings.laserTail ? .on : .off
+        doubleTapMenuItem.state = settings.doubleTapToggle ? .on : .off
+        presenter.setTapDiverted(settings.doubleTapToggle) // also catches the Preferences toggle
         tailMenuItem.isHidden = mode.laserColor == nil
     }
 
@@ -159,7 +231,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled() {
         settings.enabled.toggle()
-        if !settings.enabled { overlay.hide() }
+        if !settings.enabled { resetOverlay() }
+        syncMenu()
+    }
+
+    @objc private func toggleDoubleTap() {
+        settings.doubleTapToggle.toggle()
+        if !settings.doubleTapToggle { resetOverlay() } // don't leave it stuck on
         syncMenu()
     }
 

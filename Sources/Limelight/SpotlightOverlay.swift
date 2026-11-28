@@ -30,11 +30,14 @@ final class SpotlightOverlay {
         if settings.hideCursor { CursorHider.hide() }
         update()
         for w in windows.values {
-            w.alphaValue = 0
+            // A window still fading out keeps its current opacity, so re-showing mid-fade
+            // (e.g. the second tap of a double-tap) reverses smoothly instead of flashing.
+            if !w.isVisible { w.alphaValue = 0 }
             w.orderFrontRegardless()
         }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = settings.fadeDuration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             for w in windows.values { w.animator().alphaValue = 1 }
         }
         // Follow the cursor at display rate, whatever is moving it (presenter or mouse).
@@ -55,6 +58,7 @@ final class SpotlightOverlay {
         let current = Array(windows.values)
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = settings.fadeDuration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             for w in current { w.animator().alphaValue = 0 }
         }, completionHandler: {
             MainActor.assumeIsolated {

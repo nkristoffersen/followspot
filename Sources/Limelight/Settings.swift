@@ -52,7 +52,7 @@ final class Settings: ObservableObject {
     @AppStorage("borderWidth") var borderWidth: Double = 3
     @AppStorage("borderColor") var borderColorHex: String = "#FFD60A"
     @AppStorage("centerDot") var centerDot: Bool = false
-    @AppStorage("fadeDuration") var fadeDuration: Double = 0.15
+    @AppStorage("fadeDuration") var fadeDuration: Double = 0.25
     @AppStorage("pointerSpeed") var pointerSpeed: Double = 1.0
     @AppStorage("pointerAcceleration") var pointerAcceleration: Double = 1.4
     @AppStorage("enabled") var enabled: Bool = true
@@ -62,6 +62,7 @@ final class Settings: ObservableObject {
     @AppStorage("zoom") var zoom: Double = 2.5
     @AppStorage("magnifierDim") var magnifierDim: Bool = false
     @AppStorage("hideCursor") var hideCursor: Bool = true
+    @AppStorage("doubleTapToggle") var doubleTapToggle: Bool = true
     @AppStorage("laserTail") var laserTail: Bool = true
     @AppStorage("laserTailLength") var laserTailLength: Double = 0.3  // seconds of history
 

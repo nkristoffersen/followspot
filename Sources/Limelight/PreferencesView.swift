@@ -14,6 +14,7 @@ struct PreferencesView: View {
             }
             Section("General") {
                 Toggle("Hide the mouse cursor while showing", isOn: $settings.hideCursor)
+                Toggle("Double-tap the top button to keep it on / turn it off", isOn: $settings.doubleTapToggle)
             }
             Section("Laser") {
                 LabeledSlider(title: "Size", value: $settings.laserSize, range: 6...48, format: "%.0f pt")
@@ -78,6 +79,6 @@ private struct LabeledSlider: View {
 extension Settings {
     /// A value that changes whenever any visual preference changes.
     var objectWillChangeToken: String {
-        "\(modeRaw)|\(laserSize)|\(laserTail)|\(magnifierSize)|\(zoom)|\(magnifierDim)|\(spotSize)|\(shadeOpacity)|\(shadeColorHex)|\(shapeRaw)|\(borderEnabled)|\(borderWidth)|\(borderColorHex)|\(centerDot)"
+        "\(doubleTapToggle)|\(modeRaw)|\(laserSize)|\(laserTail)|\(magnifierSize)|\(zoom)|\(magnifierDim)|\(spotSize)|\(shadeOpacity)|\(shadeColorHex)|\(shapeRaw)|\(borderEnabled)|\(borderWidth)|\(borderColorHex)|\(centerDot)"
     }
 }

@@ -12,6 +12,11 @@ import IOKit.hid
 final class PresenterController {
     /// CID of the Spotlight / Spotlight 2 top button (verified on Spotlight 2 via hidpp-probe).
     nonisolated static let highlightCID: UInt16 = 0x00D8
+    /// Spotlight 2 reports a quick tap on its touch surface as this control (a left click);
+    /// it only switches to `highlightCID` once the press is held. Diverted only for double-tap.
+    nonisolated static let tapCID: UInt16 = 0x0050
+    /// `--divert-all`: divert every control and log it (buttons stop doing their normal job).
+    nonisolated static let divertAllForDiagnostics = CommandLine.arguments.contains("--divert-all")
 
     enum Status: Equatable {
         case searching
@@ -31,6 +36,8 @@ final class PresenterController {
 
     var onStatusChange: ((Status, BatteryInfo?) -> Void)?
     var onHighlight: ((Bool) -> Void)?
+    /// A quick tap on the tap control (only while it is diverted).
+    var onTap: (() -> Void)?
 
     private(set) var status: Status = .searching { didSet { publish() } }
     private(set) var battery: BatteryInfo? { didSet { publish() } }
@@ -44,6 +51,9 @@ final class PresenterController {
     private nonisolated(unsafe) var presenter: HIDPPDevice?
     private nonisolated(unsafe) var presenterName = "Spotlight"
     private nonisolated(unsafe) var diverted = false
+    /// Whether to divert `tapCID` (accessed on `queue`).
+    private nonisolated(unsafe) var wantsTap = false
+    private var tapHeld = false
 
     private var highlightHeld = false
     private var batteryTimer: Timer?
@@ -71,6 +81,10 @@ final class PresenterController {
         queue.sync {
             if let presenter, diverted {
                 try? presenter.setDiverted(cid: Self.highlightCID, divert: false)
+                if wantsTap { try? presenter.setDiverted(cid: Self.tapCID, divert: false) }
+                if Self.divertAllForDiagnostics, let controls = try? presenter.reprogControls() {
+                    for c in controls where c.isDivertable { try? presenter.setDiverted(cid: c.cid, divert: false) }
+                }
             }
             diverted = false
             channel?.close()
@@ -125,7 +139,15 @@ final class PresenterController {
         do {
             _ = try presenter.ping()
             try presenter.setDiverted(cid: Self.highlightCID, divert: true, rawXY: true)
+            if wantsTap { try presenter.setDiverted(cid: Self.tapCID, divert: true) }
+            if Self.divertAllForDiagnostics, let controls = try? presenter.reprogControls() {
+                for c in controls where c.isDivertable && c.cid != Self.highlightCID {
+                    try? presenter.setDiverted(cid: c.cid, divert: true, rawXY: c.supportsRawXY)
+                }
+                debugLog("diagnostics: diverted all \(controls.count) controls")
+            }
             diverted = true
+            debugLog("setup: diverted top button")
             let battery = try? presenter.battery()
             DispatchQueue.main.async {
                 self.status = .connected(name: name)
@@ -134,6 +156,7 @@ final class PresenterController {
         } catch {
             // Usually the device is asleep (HID++ 1.0 error 0x04) — we retry on its next connect notification.
             diverted = false
+            debugLog("setup failed: \(error)")
             DispatchQueue.main.async { self.status = .asleep(name: name) }
         }
     }
@@ -158,6 +181,7 @@ final class PresenterController {
         // HID++ 1.0 device connection notification from the receiver (sub-ID 0x41).
         if msg.featureIndex == 0x41 {
             let linkDown = (msg.params.first ?? 0) & 0x40 != 0 // params[0] is the flags byte
+            debugLog("connection notification linkDown=\(linkDown): \(msg)")
             if linkDown {
                 diverted = false
                 DispatchQueue.main.async { self.status = .asleep(name: self.presenterNameSnapshot); self.setHighlight(false) }
@@ -169,15 +193,20 @@ final class PresenterController {
         }
         guard let presenter, let fi = presenter.reprogFeatureIndex,
               let event = ReprogEvent(message: msg, reprogFeatureIndex: fi) else {
+            debugLog("other notification (diverted=\(diverted)): \(msg)")
             if !diverted { setUpPresenter() } // any traffic means it's awake
             return
         }
         DispatchQueue.main.async {
             switch event {
             case .buttons(let cids):
+                debugLog("buttons \(cids.map { String(format: "0x%04X", $0) })")
                 self.setHighlight(cids.contains(Self.highlightCID))
+                let tap = cids.contains(Self.tapCID)
+                if tap && !self.tapHeld { self.onTap?() }
+                self.tapHeld = tap
             case .rawXY(let dx, let dy):
-                if self.highlightHeld { self.moveCursor(dx: dx, dy: dy) }
+                if self.highlightHeld { self.moveCursor(dx: dx, dy: dy) } else { debugLog("rawXY (not held) dx=\(dx) dy=\(dy)") }
             }
         }
     }
@@ -219,6 +248,16 @@ final class PresenterController {
         guard CGGetDisplaysWithPoint(fallback, 1, &id, &count) == .success, count > 0 else { return fallback }
         let b = CGDisplayBounds(id)
         return CGPoint(x: min(max(p.x, b.minX), b.maxX - 1), y: min(max(p.y, b.minY), b.maxY - 1))
+    }
+
+    /// Divert (or release) the tap control. Undiverted, a tap is a native left click.
+    func setTapDiverted(_ on: Bool) {
+        queue.async {
+            guard on != self.wantsTap else { return }
+            self.wantsTap = on
+            guard let presenter = self.presenter, self.diverted else { return }
+            do { try presenter.setDiverted(cid: Self.tapCID, divert: on) } catch { debugLog("tap divert failed: \(error)") }
+        }
     }
 
     func refreshBattery() {

@@ -95,17 +95,19 @@ if !listeners.isEmpty {
     print("\nListening. Press buttons on the presenter (Ctrl-C to quit; controls are undiverted on exit).")
     for (dev, controls) in listeners {
         guard let fi = dev.reprogFeatureIndex else { continue }
+        let t0 = Date()
         dev.channel.notificationHandler = { msg in
+            let ts = String(format: "%7.3f", Date().timeIntervalSince(t0))
             guard msg.deviceIndex == dev.deviceIndex else {
                 print("   [other dev 0x\(String(msg.deviceIndex, radix: 16))] \(msg)"); return
             }
             if let ev = ReprogEvent(message: msg, reprogFeatureIndex: fi) {
                 switch ev {
-                case .buttons(let cids): print("   buttons: \(cids.map { String(format: "0x%04X", $0) })")
-                case .rawXY(let dx, let dy): print("   rawXY: \(dx), \(dy)")
+                case .buttons(let cids): print("\(ts) buttons: \(cids.map { String(format: "0x%04X", $0) })")
+                case .rawXY(let dx, let dy): print("\(ts) rawXY: \(dx), \(dy)")
                 }
             } else {
-                print("   notification: \(msg)")
+                print("\(ts) notification: \(msg)")
             }
         }
         for c in controls where c.isDivertable {
