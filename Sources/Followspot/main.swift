@@ -172,14 +172,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                          keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Limelight", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit Followspot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
     }
 
     /// Reflect the current settings in the menu (mode checkmarks, context-sensitive sliders).
     private func syncMenu() {
         let mode = settings.mode
-        statusItem.button?.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: "Limelight")
+        statusItem.button?.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: "Followspot")
         for (m, item) in modeItems { item.state = m == mode ? .on : .off }
         enabledMenuItem.state = settings.enabled ? .on : .off
 
@@ -271,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let view = PreferencesView(onPreview: { [weak self] in self?.preview() },
                                        onChange: { [weak self] in self?.overlay.refresh(); self?.syncMenu() })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "Limelight Preferences"
+            window.title = "Followspot Preferences"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()

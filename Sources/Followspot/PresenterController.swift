@@ -43,7 +43,7 @@ final class PresenterController {
     private(set) var battery: BatteryInfo? { didSet { publish() } }
 
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
-    private let queue = DispatchQueue(label: "limelight.presenter", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "followspot.presenter", qos: .userInteractive)
     private let settings = Settings.shared
 
     // Accessed on `queue` only.

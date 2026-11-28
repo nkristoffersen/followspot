@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # create releases on tags
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        run: swift test
+
+      - name: Build universal app (ad-hoc signed)
+        run: ARCHS="arm64 x86_64" SIGN_IDENTITY=- ./scripts/bundle.sh
+
+      - name: Verify
+        run: |
+          lipo -info build/Followspot.app/Contents/MacOS/Followspot
+          codesign --verify --deep --strict build/Followspot.app
+
+      - name: Zip
+        run: ditto -c -k --keepParent build/Followspot.app build/Followspot.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Followspot
+          path: build/Followspot.zip
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/Followspot.zip --title "Followspot $GITHUB_REF_NAME" --generate-notes

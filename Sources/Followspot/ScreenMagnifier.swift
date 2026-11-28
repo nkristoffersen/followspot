@@ -3,7 +3,7 @@ import CoreMedia
 import OSLog
 import ScreenCaptureKit
 
-private let osLog = Logger(subsystem: "dev.limelight.Limelight", category: "magnifier")
+private let osLog = Logger(subsystem: "com.github.nkristoffersen.followspot", category: "magnifier")
 
 /// Logs to the unified log and to stderr (visible with `open --stderr <file>`).
 private enum log {
@@ -11,7 +11,7 @@ private enum log {
     static func error(_ s: String) { osLog.error("\(s, privacy: .public)"); fputs("[magnifier] ERROR \(s)\n", stderr) }
 }
 
-/// Streams one display (excluding Limelight's own windows) so the magnifier lens can show a
+/// Streams one display (excluding Followspot's own windows) so the magnifier lens can show a
 /// zoomed copy of what is under the cursor. Requires Screen Recording permission.
 @MainActor
 final class ScreenMagnifier: NSObject {
@@ -88,7 +88,7 @@ final class ScreenMagnifier: NSObject {
 }
 
 private final class FrameOutput: NSObject, SCStreamOutput, @unchecked Sendable {
-    let queue = DispatchQueue(label: "limelight.magnifier", qos: .userInteractive)
+    let queue = DispatchQueue(label: "followspot.magnifier", qos: .userInteractive)
     var onSurface: ((IOSurface) -> Void)?
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {

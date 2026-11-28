@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "Limelight",
+    name: "Followspot",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Limelight", targets: ["Limelight"]),
+        .executable(name: "Followspot", targets: ["Followspot"]),
         .executable(name: "hidpp-probe", targets: ["hidpp-probe"]),
         .library(name: "HIDPP", targets: ["HIDPP"]),
     ],
@@ -16,7 +16,7 @@ let package = Package(
         ),
         .executableTarget(name: "hidpp-probe", dependencies: ["HIDPP"]),
         .executableTarget(
-            name: "Limelight",
+            name: "Followspot",
             dependencies: ["HIDPP"],
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("ApplicationServices")]
         ),
