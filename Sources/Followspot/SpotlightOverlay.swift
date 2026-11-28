@@ -11,8 +11,22 @@ final class SpotlightOverlay {
     private let settings = Settings.shared
     private let magnifier = ScreenMagnifier()
     var onError: ((String) -> Void)?
+    /// Trackpad/mouse travel (points) since the presenter last moved the pointer.
+    private var manualTravel: CGFloat = 0
+    private var mouseMonitor: Any?
 
     init() {
+        // Using the presenter hides the cursor, and it stays hidden (also after the overlay fades
+        // out) until the trackpad or a mouse moves. Events that Followspot posts itself carry a
+        // tag and are ignored. Global mouse monitors don't need Accessibility.
+        mouseMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        ) { [weak self] event in
+            let tag = event.cgEvent?.getIntegerValueField(.eventSourceUserData)
+            guard tag != PresenterController.syntheticEventTag else { return }
+            let travel = abs(event.deltaX) + abs(event.deltaY)
+            MainActor.assumeIsolated { self?.manualPointerMoved(travel) }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildWindows() }
@@ -27,6 +41,7 @@ final class SpotlightOverlay {
         rebuildWindows()
         lastMouse = nil
         trail.removeAll()
+        manualTravel = 0
         if settings.hideCursor { CursorHider.hide() }
         update()
         for w in windows.values {
@@ -54,7 +69,7 @@ final class SpotlightOverlay {
         tracker?.invalidate()
         tracker = nil
         magnifier.stop()
-        CursorHider.show()
+        // The cursor deliberately stays hidden: it comes back when the trackpad/mouse moves.
         let current = Array(windows.values)
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = settings.fadeDuration
@@ -69,6 +84,22 @@ final class SpotlightOverlay {
     }
 
     func toggle() { isVisible ? hide() : show() }
+
+    /// The presenter is in use (tap, hold or motion): hide the cursor, even with no overlay up.
+    func presenterActivity() {
+        manualTravel = 0
+        if settings.hideCursor { CursorHider.hide() }
+    }
+
+    private func manualPointerMoved(_ travel: CGFloat) {
+        guard CursorHider.isHidden else { return }
+        manualTravel += travel
+        // A few points of travel, so resting a finger on the trackpad doesn't flash the cursor.
+        if manualTravel > 6, CursorHider.isHidden {
+            debugLog("cursor revealed by trackpad/mouse")
+            CursorHider.show()
+        }
+    }
 
     /// Re-read settings (mode, sizes, colours) while visible.
     func refresh() {

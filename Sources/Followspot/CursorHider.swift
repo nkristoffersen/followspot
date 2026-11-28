@@ -12,6 +12,7 @@ private func CGSSetConnectionProperty(_ cid: Int32, _ target: Int32, _ key: CFSt
 @MainActor
 enum CursorHider {
     private static var hidden = false
+    static var isHidden: Bool { hidden }
     private static var enabledInBackground = false
 
     static func hide() {

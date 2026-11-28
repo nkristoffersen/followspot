@@ -15,6 +15,9 @@ final class PresenterController {
     /// Spotlight 2 reports a quick tap on its touch surface as this control (a left click);
     /// it only switches to `highlightCID` once the press is held. Diverted only for double-tap.
     nonisolated static let tapCID: UInt16 = 0x0050
+    /// Stamped into `eventSourceUserData` of every mouse event Followspot posts, so a global
+    /// monitor can tell presenter-driven motion from the trackpad or a mouse.
+    nonisolated static let syntheticEventTag: Int64 = 0x466F_6C6C // "Foll"
     /// `--divert-all`: divert every control and log it (buttons stop doing their normal job).
     nonisolated static let divertAllForDiagnostics = CommandLine.arguments.contains("--divert-all")
 
@@ -38,6 +41,8 @@ final class PresenterController {
     var onHighlight: ((Bool) -> Void)?
     /// A quick tap on the tap control (only while it is diverted).
     var onTap: (() -> Void)?
+    /// The presenter moved the pointer.
+    var onPointerMoved: (() -> Void)?
 
     private(set) var status: Status = .searching { didSet { publish() } }
     private(set) var battery: BatteryInfo? { didSet { publish() } }
@@ -233,11 +238,13 @@ final class PresenterController {
 
         if AXIsProcessTrusted(), let ev = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
                                                   mouseCursorPosition: target, mouseButton: .left) {
+            ev.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
             ev.post(tap: .cghidEventTap) // apps see hover/move events
         } else {
             CGWarpMouseCursorPosition(target)
             CGAssociateMouseAndMouseCursorPosition(1)
         }
+        onPointerMoved?()
     }
 
     private func clampToDisplays(_ p: CGPoint, fallback: CGPoint) -> CGPoint {

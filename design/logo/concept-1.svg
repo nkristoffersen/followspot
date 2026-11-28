@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Followspot concept 1: "Beam" - a beam from the upper corner landing as a pool of light on a dark stage -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#262B57"/>
+      <stop offset="1" stop-color="#0A0C1D"/>
+    </linearGradient>
+    <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="200" y1="200" x2="590" y2="700">
+      <stop offset="0" stop-color="#FFF6D6" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFD877" stop-opacity="0.38"/>
+    </linearGradient>
+    <radialGradient id="pool" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFDF2"/>
+      <stop offset="0.7" stop-color="#FFE9A3"/>
+      <stop offset="1" stop-color="#FFCF5C"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.55" stop-color="#FFC94D" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FFC94D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plate)"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="590" cy="700" rx="340" ry="150" fill="url(#glow)"/>
+    <polygon points="176,226 226,176 830,700 350,700" fill="url(#beam)"/>
+    <ellipse cx="590" cy="700" rx="240" ry="92" fill="url(#pool)"/>
+    <circle cx="204" cy="204" r="40" fill="#FFFDF2"/>
+  </g>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+</svg>

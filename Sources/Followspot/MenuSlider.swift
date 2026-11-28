@@ -30,7 +30,7 @@ final class MenuSlider: NSView {
         NSLayoutConstraint.activate([
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 22),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            titleLabel.widthAnchor.constraint(equalToConstant: 50),
+            titleLabel.widthAnchor.constraint(equalToConstant: 62),
             slider.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 6),
             slider.centerYAnchor.constraint(equalTo: centerYAnchor),
             valueLabel.leadingAnchor.constraint(equalTo: slider.trailingAnchor, constant: 6),

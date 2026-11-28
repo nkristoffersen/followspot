@@ -16,6 +16,26 @@ struct PreferencesView: View {
                 Toggle("Hide the mouse cursor while showing", isOn: $settings.hideCursor)
                 Toggle("Double-tap the top button to keep it on / turn it off", isOn: $settings.doubleTapToggle)
             }
+            Section("Timer") {
+                LabeledSlider(title: "Length", value: $settings.timerMinutes.stepped(1), range: 1...120, format: "%.0f min")
+                LabeledSlider(title: "Warn", value: $settings.timerWarnMinutes.stepped(0.5), range: 0...10, format: "%.1f min")
+                Toggle("Count up (elapsed) instead of down", isOn: $settings.timerCountUp)
+                Toggle("Show in the menu bar", isOn: $settings.timerShowInMenuBar)
+                Toggle("Show on screen", isOn: $settings.timerShowOnScreen)
+                Group {
+                    Picker("Display", selection: $settings.timerDisplay) {
+                        Text("Display with the menu bar").tag("")
+                        Text("All displays").tag("*")
+                        ForEach(NSScreen.screens.map(\.localizedName), id: \.self) { Text($0).tag($0) }
+                    }
+                    Picker("Corner", selection: $settings.timerCornerRaw) {
+                        ForEach(TimerCorner.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    LabeledSlider(title: "Size", value: $settings.timerSize, range: 14...72, format: "%.0f pt")
+                    Toggle("Hide from screen sharing and recordings", isOn: $settings.timerHideFromSharing)
+                }
+                .disabled(!settings.timerShowOnScreen)
+            }
             Section("Laser") {
                 LabeledSlider(title: "Size", value: $settings.laserSize, range: 6...48, format: "%.0f pt")
                 Toggle("Tail", isOn: $settings.laserTail)
@@ -79,6 +99,13 @@ private struct LabeledSlider: View {
 extension Settings {
     /// A value that changes whenever any visual preference changes.
     var objectWillChangeToken: String {
-        "\(doubleTapToggle)|\(modeRaw)|\(laserSize)|\(laserTail)|\(magnifierSize)|\(zoom)|\(magnifierDim)|\(spotSize)|\(shadeOpacity)|\(shadeColorHex)|\(shapeRaw)|\(borderEnabled)|\(borderWidth)|\(borderColorHex)|\(centerDot)"
+        "\(hideCursor)|\(timerMinutes)|\(timerWarnMinutes)|\(timerCountUp)|\(timerShowInMenuBar)|\(timerShowOnScreen)|\(timerDisplay)|\(timerCornerRaw)|\(timerSize)|\(timerHideFromSharing)|\(doubleTapToggle)|\(modeRaw)|\(laserSize)|\(laserTail)|\(magnifierSize)|\(zoom)|\(magnifierDim)|\(spotSize)|\(shadeOpacity)|\(shadeColorHex)|\(shapeRaw)|\(borderEnabled)|\(borderWidth)|\(borderColorHex)|\(centerDot)"
+    }
+}
+
+private extension Binding where Value == Double {
+    /// Snaps slider values to multiples of `step`.
+    func stepped(_ step: Double) -> Binding<Double> {
+        Binding(get: { wrappedValue }, set: { wrappedValue = ($0 / step).rounded() * step })
     }
 }

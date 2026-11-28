@@ -13,6 +13,19 @@ enum SpotShape: String, CaseIterable, Identifiable {
     }
 }
 
+enum TimerCorner: String, CaseIterable, Identifiable {
+    case topLeft, topRight, bottomLeft, bottomRight
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .topLeft: return "Top left"
+        case .topRight: return "Top right"
+        case .bottomLeft: return "Bottom left"
+        case .bottomRight: return "Bottom right"
+        }
+    }
+}
+
 enum PointerMode: String, CaseIterable, Identifiable {
     case spotlight, redLaser, greenLaser, magnifier
     var id: String { rawValue }
@@ -65,6 +78,23 @@ final class Settings: ObservableObject {
     @AppStorage("doubleTapToggle") var doubleTapToggle: Bool = true
     @AppStorage("laserTail") var laserTail: Bool = true
     @AppStorage("laserTailLength") var laserTailLength: Double = 0.3  // seconds of history
+
+    // Presentation timer
+    @AppStorage("timerMinutes") var timerMinutes: Double = 20
+    @AppStorage("timerWarnMinutes") var timerWarnMinutes: Double = 2
+    @AppStorage("timerCountUp") var timerCountUp: Bool = false
+    @AppStorage("timerShowOnScreen") var timerShowOnScreen: Bool = true
+    @AppStorage("timerShowInMenuBar") var timerShowInMenuBar: Bool = true
+    @AppStorage("timerHideFromSharing") var timerHideFromSharing: Bool = true
+    @AppStorage("timerCorner") var timerCornerRaw: String = TimerCorner.topRight.rawValue
+    @AppStorage("timerSize") var timerSize: Double = 28              // font size, points
+    /// "" = display with the menu bar, "*" = every display, otherwise a display's localized name.
+    @AppStorage("timerDisplay") var timerDisplay: String = ""
+
+    var timerCorner: TimerCorner {
+        get { TimerCorner(rawValue: timerCornerRaw) ?? .topRight }
+        set { timerCornerRaw = newValue.rawValue }
+    }
 
     var mode: PointerMode {
         get { PointerMode(rawValue: modeRaw) ?? .spotlight }

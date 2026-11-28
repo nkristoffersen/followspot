@@ -14,13 +14,15 @@ let package = Package(
             name: "HIDPP",
             linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreFoundation")]
         ),
+        .target(name: "PresentationKit"),
         .executableTarget(name: "hidpp-probe", dependencies: ["HIDPP"]),
         .executableTarget(
             name: "Followspot",
-            dependencies: ["HIDPP"],
+            dependencies: ["HIDPP", "PresentationKit"],
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("ApplicationServices")]
         ),
         .testTarget(name: "HIDPPTests", dependencies: ["HIDPP"]),
+        .testTarget(name: "PresentationKitTests", dependencies: ["PresentationKit"]),
     ],
     swiftLanguageModes: [.v5]
 )

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Followspot concept 3: "Lamp" - a theatre followspot on its stand, throwing a beam -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5A2A82"/>
+      <stop offset="1" stop-color="#1D0F38"/>
+    </linearGradient>
+    <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="200" y1="0" x2="640" y2="0">
+      <stop offset="0" stop-color="#FFF3C2" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFC94D" stop-opacity="0.3"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E4DCF2"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plate)"/>
+  <g clip-path="url(#clip)">
+    <!-- stand -->
+    <g fill="none" stroke="#B9A6DA" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M350 420 V780"/>
+      <path d="M235 850 L350 780 L465 850"/>
+    </g>
+    <!-- lamp head, aimed down at the stage -->
+    <g transform="translate(350 400) rotate(30)">
+      <polygon points="180,-100 800,-360 800,360 180,100" fill="url(#beam)"/>
+      <rect x="-222" y="-66" width="70" height="132" rx="22" fill="#B9A6DA"/>
+      <rect x="-170" y="-118" width="330" height="236" rx="48" fill="url(#body)"/>
+      <rect x="140" y="-142" width="66" height="284" rx="24" fill="url(#body)"/>
+      <circle cx="0" cy="0" r="36" fill="#5A2A82"/>
+    </g>
+  </g>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+</svg>

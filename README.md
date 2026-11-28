@@ -10,7 +10,7 @@ Hold the presenter's top button to show the current pointer mode, which follows 
 - **Magnifier**: a round zoom lens (needs Screen Recording permission)
 
 Release it and the overlay fades out. **Double-tap** the touch surface to keep the overlay on
-(hold to move it), and double-tap again to turn it off. The system cursor is hidden while the overlay is shown.
+(hold to move it), and double-tap again to turn it off. Using the remote hides the system cursor, and it stays hidden (even after the overlay fades) until you move the trackpad or a mouse.
 Pick the mode, size and zoom right from the menu bar (⌘1–⌘4 while the menu is open).
 Next/Back keep their native behaviour. The overlay stays visible to screen sharing (Zoom, Meet, Teams).
 
@@ -24,6 +24,7 @@ Next/Back keep their native behaviour. The overlay stays visible to screen shari
 | Hide system cursor while showing (uses private `SetsCursorInBackground` CGS property) | ✅ |
 | Top button → spotlight + pointer motion (diverted with raw XY) | ✅ |
 | Double-tap to toggle (sticky overlay); a lone tap is replayed as a click | ✅ |
+| Presentation timer: menu bar + on-screen clock, warning/overtime colours, hidden from screen sharing | ✅ |
 | Battery level in menu | ✅ |
 | Re-divert after the presenter sleeps / reconnects | ✅ (needs more real-world testing) |
 | Direct Bluetooth connection (no receiver) | 🚧 matching is in place, untested |
