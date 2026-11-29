@@ -8,27 +8,54 @@ private func cgsDefaultConnection() -> Int32
 @_silgen_name("CGSSetConnectionProperty")
 private func cgsSetConnectionProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
 
-/// Hides the system cursor on all displays while the overlay is shown. Calls are balanced.
+/// Hides the system cursor on all displays while the presenter is in use.
+///
+/// The window server keeps a hide counter, but other apps can undo a background app's hide:
+/// activating an app (or the front app setting its own cursor, e.g. a browser over a link)
+/// resets the counter to zero and shows the cursor again. So while we want it hidden,
+/// `hide()` re-asserts with another hide call (never show+hide, which could flash), and
+/// `show()` balances every hide we made. Surplus shows are harmless: the counter stops at zero.
 @MainActor
 enum CursorHider {
-    private static var hidden = false
-    static var isHidden: Bool { hidden }
+    private static var hideCalls = 0
+    private static var lastAssert: TimeInterval = 0
     private static var enabledInBackground = false
+    private static var activationObserver: NSObjectProtocol?
+    /// How often presenter activity may re-assert while already hidden.
+    static let reassertInterval: TimeInterval = 0.25
+
+    static var isHidden: Bool { hideCalls > 0 }
 
     static func hide() {
-        guard !hidden else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if isHidden, now - lastAssert < reassertInterval { return }
         if !enabledInBackground {
             let conn = cgsDefaultConnection()
             _ = cgsSetConnectionProperty(conn, conn, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
             enabledInBackground = true
+            // Switching apps (e.g. into a presentation) resets the hide counter, sometimes only
+            // after the notification arrives: re-hide right away and once more shortly after.
+            activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { if isHidden { assertHidden() } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    MainActor.assumeIsolated { if isHidden { assertHidden() } }
+                }
+            }
         }
-        CGDisplayHideCursor(CGMainDisplayID())
-        hidden = true
+        assertHidden()
     }
 
     static func show() {
-        guard hidden else { return }
-        CGDisplayShowCursor(CGMainDisplayID())
-        hidden = false
+        guard isHidden else { return }
+        for _ in 0..<hideCalls { CGDisplayShowCursor(CGMainDisplayID()) }
+        hideCalls = 0
+    }
+
+    private static func assertHidden() {
+        CGDisplayHideCursor(CGMainDisplayID())
+        hideCalls += 1
+        lastAssert = ProcessInfo.processInfo.systemUptime
     }
 }

@@ -14,6 +14,14 @@ final class SpotlightOverlay {
     /// Trackpad/mouse travel (points) since the presenter last moved the pointer.
     private var manualTravel: CGFloat = 0
     private var mouseMonitor: Any?
+    /// The presenter's highlight is held, and when the presenter last did anything.
+    private var presenterHeld = false
+    private var lastPresenterActivity: TimeInterval = 0
+    private var loggedIgnoredMotion = false
+    /// Re-hides shortly after the presenter goes quiet (see `presenterActivity`).
+    private var trailingHides: [DispatchWorkItem] = []
+    /// Mouse motion this soon after presenter activity is the presenter's own, not the trackpad.
+    static let presenterMotionGrace: TimeInterval = 0.35
 
     init() {
         // Using the presenter hides the cursor, and it stays hidden (also after the overlay fades
@@ -89,17 +97,47 @@ final class SpotlightOverlay {
 
     func toggle() { isVisible ? hide() : show() }
 
-    /// The presenter is in use (tap, hold or motion): hide the cursor, even with no overlay up.
-    func presenterActivity() {
+    /// The presenter is in use (tap, hold, release or motion): hide the cursor, even with no
+    /// overlay up. Pass `held` when the highlight button changes.
+    func presenterActivity(held: Bool? = nil) {
+        if let held {
+            presenterHeld = held
+            loggedIgnoredMotion = false
+        }
+        lastPresenterActivity = ProcessInfo.processInfo.systemUptime
         manualTravel = 0
-        if settings.hideCursor { CursorHider.hide() }
+        guard settings.hideCursor else { return }
+        CursorHider.hide()
+        // Hovering a link or button lets the front app show the cursor again; when the
+        // presenter stops right there, nothing else would re-hide it. Re-assert once it settles.
+        for work in trailingHides { work.cancel() }
+        trailingHides = [0.4, 1.2].map { delay in
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.settings.hideCursor, CursorHider.isHidden else { return }
+                CursorHider.hide()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            return work
+        }
     }
 
     private func manualPointerMoved(_ travel: CGFloat) {
         guard CursorHider.isHidden else { return }
+        // The Spotlight also sends a native mouse movement of its own, e.g. as the finger lifts
+        // (just before the release notification): don't mistake that for the trackpad.
+        let sinceActivity = ProcessInfo.processInfo.systemUptime - lastPresenterActivity
+        // (A hold with no presenter traffic for seconds is treated as stale, e.g. a lost release.)
+        let held = presenterHeld && sinceActivity < 5
+        if held || sinceActivity < Self.presenterMotionGrace {
+            if !loggedIgnoredMotion {
+                debugLog("ignored untagged motion \(travel) (held=\(held) since=\(sinceActivity))")
+                loggedIgnoredMotion = true
+            }
+            return
+        }
         manualTravel += travel
         // A few points of travel, so resting a finger on the trackpad doesn't flash the cursor.
-        if manualTravel > 6, CursorHider.isHidden {
+        if manualTravel > 6 {
             debugLog("cursor revealed by trackpad/mouse")
             CursorHider.show()
         }

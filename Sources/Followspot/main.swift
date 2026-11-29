@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.gesture.doubleTapEnabled = self.settings.doubleTapToggle
             let now = ProcessInfo.processInfo.systemUptime
             self.perform(held ? self.gesture.press(at: now) : self.gesture.release(at: now))
-            if held { self.overlay.presenterActivity() }  // hide the cursor (stays hidden until the trackpad moves)
+            self.overlay.presenterActivity(held: held)  // hide the cursor (stays hidden until the trackpad moves)
         }
         presenter.onTap = { [weak self] in
             debugLog("tap enabled=\(self?.settings.enabled ?? false)")
